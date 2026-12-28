@@ -16,7 +16,12 @@ const PRESETS: { label: string; args: number[] }[] = [
 ];
 const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4, 8];
 const LIMIT = 10_000;
-const COLORS: Record<State, string> = { eating: "#f2b84b", sleeping: "#8fb3ff", thinking: "#d9d9d2", waiting: "#f3c6c1", start: "#e2e2dc", done: "#9ad3a8", dead: "#e05a4f" };
+const STATES: State[] = ["eating", "sleeping", "thinking", "waiting", "start", "done", "dead"];
+// State colours come from the page's CSS (--state-*, built on the design tokens), so light and dark mode match the table.
+const stateColors = (): Record<State, string> => {
+  const cs = getComputedStyle(document.documentElement);
+  return Object.fromEntries(STATES.map((s) => [s, cs.getPropertyValue(`--state-${s}`).trim()])) as Record<State, string>;
+};
 
 const ids = ["n", "die", "eat", "sleep", "must"] as const;
 const inputs = Object.fromEntries(ids.map((k) => [k, $<HTMLInputElement>(`#${k}`)])) as Record<(typeof ids)[number], HTMLInputElement>;
@@ -132,13 +137,14 @@ function drawTimeline() {
   ctx.clearRect(0, 0, w, h);
   const span = Math.max(1, Math.min(run.end, Math.max(2000, Math.ceil(now * 1.2 / 500) * 500))), x = (t: number) => left + ((w - left - 4) * t) / span;
   const fg = getComputedStyle(document.body).color;
+  const colors = stateColors();
   ctx.font = "11px JetBrains Mono, monospace"; ctx.fillStyle = fg; ctx.globalAlpha = 0.6;
   for (let t = 0; t <= span; t += niceStep(span)) ctx.fillText(`${t}`, x(t) + 2, 11);
   ctx.globalAlpha = 1;
   for (const s of run.spans) {
     if (s.from > now) continue;
     const y = top + (s.id - 1) * (lane + gap);
-    ctx.fillStyle = COLORS[s.state];
+    ctx.fillStyle = colors[s.state];
     const to = Math.min(s.to, now);
     ctx.fillRect(x(s.from), y, Math.max(1, x(to) - x(s.from)), lane);
   }
@@ -206,6 +212,7 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 $("[data-share]").addEventListener("click", () => share(true));
 window.addEventListener("resize", () => drawTimeline());
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => drawTimeline());
 
 const fromHash = new URLSearchParams(location.hash.slice(1)).get("a")?.split(",").map(Number);
 setInputs(fromHash && fromHash.length >= 4 ? fromHash : [5, 800, 200, 200]);
